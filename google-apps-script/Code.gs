@@ -306,6 +306,9 @@ function checkRow_(sh, map, row, expect) {
 }
 
 function apply_(op) {
+  // Mỗi thao tác phải ghi rõ sheet đích: own = Cơ sở, res = Người cư trú (không tự đoán).
+  if ((op.op === 'add' || op.op === 'update' || op.op === 'delete') && op.kind !== 'res' && op.kind !== 'own')
+    throw fail_(400, 'Thiếu sheet đích (Cơ sở / Người cư trú) cho thao tác');
   var isRes = op.kind === 'res';
   var sh = sheet_(isRes ? SH_RES : SH_OWN), map = isRes ? RES : OWN;
   switch (op.op) {
