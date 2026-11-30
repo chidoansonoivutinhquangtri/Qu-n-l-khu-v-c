@@ -43,6 +43,24 @@ function guard(role: string, ops: any[]) {
       throw new HttpError(403, 'Tài khoản của bạn chỉ được nhập thêm hồ sơ mới')
   }
 }
+// Mỗi thao tác phải ghi rõ sheet đích: "own" = sheet Cơ sở, "res" = sheet Người cư trú.
+// Chặn dữ liệu cơ sở (loại hình, SĐT, số phòng) bị ghi vào sheet Người cư trú và ngược lại.
+const OWN_ONLY = ['type', 'phone', 'rooms']
+const RES_ONLY = ['addr', 'job', 'income', 'moveIn', 'status', 'regDate', 'expiry', 'fine']
+const LET_TYPES = ['Nhà trọ', 'Nhà cho thuê']
+function checkOps(ops: any[]) {
+  for (const op of ops) {
+    if (!op || typeof op !== 'object') throw new HttpError(400, 'Thao tác không hợp lệ')
+    if (!['add', 'update', 'delete'].includes(op.op)) continue
+    if (op.kind !== 'own' && op.kind !== 'res') throw new HttpError(400, 'Thiếu sheet đích (Cơ sở / Người cư trú) cho thao tác')
+    const rec = op.rec && typeof op.rec === 'object' ? op.rec : {}
+    const has = (ks: string[]) => ks.some((k) => String(rec[k] ?? '').trim())
+    if (op.kind === 'res' && (has(OWN_ONLY) || (op.op === 'add' && LET_TYPES.includes(String(rec.addr ?? '').trim()) && !String(rec.moveIn ?? '').trim())))
+      throw new HttpError(400, 'Dữ liệu này là thông tin cơ sở – không ghi vào sheet Người cư trú. Hãy dùng "Nhập cơ sở".')
+    if (op.kind === 'own' && has(RES_ONLY))
+      throw new HttpError(400, 'Dữ liệu này là thông tin người cư trú – không ghi vào sheet Cơ sở. Hãy dùng "Nhập người cư trú".')
+  }
+}
 // Dữ liệu gửi cho Khách: chỉ tên cơ sở (để chọn khi nhập) và tình trạng tạm trú để đếm số liệu tổng quan.
 // Không có họ tên, ngày sinh, CCCD, SĐT, ảnh, địa chỉ… và không có số dòng thật trên sheet.
 function guestData(d: any) {
@@ -280,7 +298,8 @@ function apiApply(ops: any[], role: string) {
     }
     const results: unknown[] = []
     for (const op of ops) {
-      const k: 'res' | 'own' = op.kind === 'own' ? 'own' : 'res'
+      const k = (op.kind === 'own' || op.kind === 'res' ? op.kind : '') as 'res' | 'own'
+      if (!k && ['add', 'update', 'delete'].includes(op.op)) throw new HttpError(400, 'Thiếu sheet đích cho thao tác')
       const rec = op.rec && typeof op.rec === 'object' ? op.rec : {}
       switch (op.op) {
         case 'add': {
@@ -392,6 +411,7 @@ export default async (req: Request) => {
   try { body = JSON.parse(raw) } catch {}
   if (!ACTIONS.has(body.action)) return j({ ok: false, error: 'Yêu cầu không hợp lệ' }, 400)
   try {
+    if (body.action === 'write') checkOps(Array.isArray(body.ops) ? body.ops : [])
     if (gs.enabled()) return j(scrub(await apiMode(body)))
     const url = process.env.GOOGLE_SCRIPT_URL
     if (url && body.token && (body.action === 'read' || body.action === 'write'))

@@ -89,7 +89,7 @@ export async function queue(sheet: Data, ops: Op[], who: string) {
 
     if (row < 0) { // bản ghi thêm trên web, chưa lên sheet
       const [p] = await db.select().from(pendingOps).where(eq(pendingOps.id, -row))
-      if (!p) throw new OpError(409, 'Bản ghi vừa được cập nhật lên Google Sheet. Đã tải lại, hãy thử lại.')
+      if (!p || p.kind !== kind) throw new OpError(409, 'Bản ghi vừa được cập nhật lên Google Sheet. Đã tải lại, hãy thử lại.')
       if (op.op === 'delete') await drop(p.id)
       else await db.update(pendingOps).set({ rec: { ...(p.rec as Rec), ...rec } }).where(eq(pendingOps.id, p.id))
     } else {
