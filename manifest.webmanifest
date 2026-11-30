@@ -1,0 +1,13 @@
+{
+  "name": "Xóm trọ văn hóa",
+  "short_name": "Xóm trọ",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#06261b",
+  "theme_color": "#06261b",
+  "icons": [
+    { "src": "/favicon.png", "sizes": "1000x1000", "type": "image/png", "purpose": "any" }
+  ]
+}
